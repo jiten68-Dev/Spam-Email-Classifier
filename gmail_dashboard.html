@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gmail Scanner – Spam Email Classifier</title>
+    <meta name="description" content="Scan your real Gmail inbox and classify emails as spam or legitimate using Naive Bayes ML.">
+    <link rel="stylesheet" href="/static/style.css">
+
+    <style>
+        .auth-status-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.65) 0%, rgba(17, 24, 39, 0.8) 100%);
+            border: 1px solid rgba(59, 130, 246, 0.25);
+            border-radius: var(--radius-lg);
+            padding: 18px 24px;
+            margin-bottom: 24px;
+            box-shadow: var(--shadow-card);
+        }
+
+        .auth-user-info {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .auth-details h4 {
+            font-size: 16px;
+            font-weight: 600;
+            color: #ffffff;
+            margin-bottom: 2px;
+        }
+
+        .auth-details p {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .user-avatar-circle {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            color: #ffffff;
+            font-size: 18px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 16px rgba(59, 130, 246, 0.35);
+            flex-shrink: 0;
+        }
+
+        .auth-actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .btn-sm {
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: var(--radius-sm);
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.18s ease;
+        }
+
+        .btn-outline {
+            border: 1px solid var(--border-strong);
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-secondary);
+        }
+
+        .btn-outline:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+        }
+
+        .btn-danger-outline {
+            border: 1px solid var(--spam-border);
+            background: rgba(239, 68, 68, 0.06);
+            color: #fca5a5;
+        }
+
+        .btn-danger-outline:hover {
+            background: rgba(239, 68, 68, 0.18);
+            color: #ffffff;
+        }
+
+        #emailCountSelect {
+            padding: 11px 16px;
+            font-size: 14px;
+            font-family: inherit;
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-md);
+            background-color: #111827;
+            color: #ffffff;
+            font-weight: 600;
+            outline: none;
+            cursor: pointer;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        #emailCountSelect:focus {
+            border-color: var(--primary-blue);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+
+        .results-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 22px;
+            margin-top: 26px;
+        }
+
+        .result-panel {
+            padding: 0;
+            overflow: hidden;
+            min-height: 260px;
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 0;
+        }
+
+        .result-panel.spam-panel {
+            border-top: 3px solid #ef4444;
+        }
+
+        .result-panel.ham-panel {
+            border-top: 3px solid #10b981;
+        }
+
+        .panel-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .spam-panel .panel-header {
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        .ham-panel .panel-header {
+            background: rgba(16, 185, 129, 0.1);
+        }
+
+        .panel-header h3 {
+            font-size: 14.5px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .spam-panel .panel-header h3 { color: #fca5a5; }
+        .ham-panel .panel-header h3  { color: #6ee7b7; }
+
+        .panel-badge {
+            font-size: 12px;
+            font-weight: 700;
+            padding: 2px 10px;
+            border-radius: 9999px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .spam-panel .panel-badge {
+            background: rgba(239, 68, 68, 0.22);
+            color: #fecaca;
+            border: 1px solid var(--spam-border);
+        }
+
+        .ham-panel .panel-badge {
+            background: rgba(16, 185, 129, 0.22);
+            color: #a7f3d0;
+            border: 1px solid var(--ham-border);
+        }
+
+        .email-item-row {
+            padding: 14px 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-left: 3px solid transparent;
+            transition: background 0.18s ease, transform 0.18s ease;
+            animation: fadeUp 0.28s ease both;
+        }
+
+        .email-item-row:last-child { border-bottom: none; }
+
+        .email-item-row:hover {
+            background: rgba(255, 255, 255, 0.04);
+            transform: translateX(3px);
+        }
+
+        #spamEmailsList .email-item-row { border-left-color: #ef4444; }
+        #hamEmailsList  .email-item-row { border-left-color: #10b981; }
+
+        .email-sender-name {
+            font-size: 12.5px;
+            font-weight: 600;
+            margin-bottom: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .email-subject-text {
+            font-size: 14px;
+            font-weight: 500;
+            color: #f1f5f9;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .panel-placeholder {
+            padding: 36px 20px;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 13.5px;
+            margin: auto;
+        }
+
+        @media (max-width: 820px) {
+            .results-container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <a href="/" class="nav-brand">
+            <span class="nav-brand-icon">📧</span>
+            <span>Spam Email Classifier</span>
+        </a>
+
+        <button class="nav-toggle" type="button" aria-label="Toggle navigation" onclick="toggleNav()">
+            ☰
+        </button>
+
+        <ul class="nav-links" id="navLinks">
+            <li><a href="/">Home</a></li>
+            <li><a href="/gmail-dashboard" class="active">Gmail Scanner</a></li>
+            <li><a href="/login">Google Login</a></li>
+            <li><a href="/logout" class="nav-logout">Sign Out</a></li>
+        </ul>
+    </nav>
+
+    <main class="container">
+
+        <header class="page-header">
+            <h1>Gmail Inbox Scanner</h1>
+            <p>Scan and classify your recent Gmail emails in real-time using the Multinomial Naive Bayes model.</p>
+        </header>
+
+        <!-- Auth Status Banner -->
+        <div class="auth-status-card">
+            <div class="auth-user-info">
+                <div id="userAvatar" class="user-avatar-circle">G</div>
+                <div class="auth-details">
+                    <h4 id="userName">Loading…</h4>
+                    <p id="userEmail">Verifying account…</p>
+                    <p style="font-size: 11.5px; color: var(--text-subtle); margin-top: 2px;">🔒 Google OAuth 2.0 &bull; gmail.readonly</p>
+                </div>
+            </div>
+            <div class="auth-actions">
+                <a href="/logout?switch=1" class="btn-sm btn-outline" title="Sign in with a different Google account">
+                    🔄 Switch Account
+                </a>
+                <a href="/logout" class="btn-sm btn-danger-outline">
+                    🚪 Logout
+                </a>
+            </div>
+        </div>
+
+        <!-- Scan Controls -->
+        <div class="card" style="text-align: center;">
+            <h2 class="card-title" style="justify-content: center;">Scan Inbox Messages</h2>
+            <p class="card-subtitle">
+                Choose how many recent emails to retrieve from your Gmail inbox and classify with Machine Learning.
+            </p>
+
+            <div style="display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap;">
+                <label for="emailCountSelect" style="font-size: 14px; font-weight: 600; color: var(--text-secondary);">
+                    Emails to scan:
+                </label>
+                <select id="emailCountSelect">
+                    <option value="10" selected>10 Emails (Default - Fast)</option>
+                    <option value="20">20 Emails</option>
+                    <option value="50">50 Emails</option>
+                    <option value="100">100 Emails</option>
+                </select>
+
+                <button type="button" class="btn btn-primary" onclick="scanEmails()">
+                    <span>🔍</span> Scan Gmail Emails Now
+                </button>
+            </div>
+
+            <p id="status" style="margin-top: 14px; font-size: 13.5px; color: var(--text-muted); font-weight: 500;"></p>
+        </div>
+
+        <!-- Summary KPI Cards -->
+        <div class="summary-grid">
+            <div class="stat-card total">
+                <div class="stat-label">Total Scanned</div>
+                <div class="stat-value" id="total">0</div>
+            </div>
+
+            <div class="stat-card spam">
+                <div class="stat-label">Spam Detected</div>
+                <div class="stat-value" id="spam" style="color: #f87171;">0</div>
+            </div>
+
+            <div class="stat-card ham">
+                <div class="stat-label">Legitimate (Ham)</div>
+                <div class="stat-value" id="ham" style="color: #4ade80;">0</div>
+            </div>
+        </div>
+
+        <!-- Results Panels -->
+        <div class="results-container">
+            <div class="card result-panel spam-panel">
+                <div class="panel-header">
+                    <h3><span>🚨 Spam Emails Detected</span></h3>
+                    <span class="panel-badge" id="spamCountBadge">0</span>
+                </div>
+                <div id="spamEmailsList" style="flex: 1; display: flex; flex-direction: column;">
+                    <div class="panel-placeholder">No emails scanned yet.</div>
+                </div>
+            </div>
+
+            <div class="card result-panel ham-panel">
+                <div class="panel-header">
+                    <h3><span>✅ Legitimate Emails (Ham)</span></h3>
+                    <span class="panel-badge" id="hamCountBadge">0</span>
+                </div>
+                <div id="hamEmailsList" style="flex: 1; display: flex; flex-direction: column;">
+                    <div class="panel-placeholder">No emails scanned yet.</div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <footer>
+        <div class="footer-inner">
+            <p>Minor College Project &copy; 2026 | Spam Email Classifier System</p>
+            <div class="footer-links">
+                <a href="/">Home</a>
+                <a href="/gmail-dashboard">Dashboard</a>
+                <a href="/login">Google Login</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        function toggleNav() {
+            document.getElementById('navLinks').classList.toggle('open');
+        }
+
+        document.addEventListener("DOMContentLoaded", function() {
+            loadUserInfo();
+        });
+
+        async function loadUserInfo() {
+            try {
+                const response = await fetch("/user-info");
+                if (response.status === 401) {
+                    window.location.href = "/login";
+                    return;
+                }
+                const data = await response.json();
+                if (data.success && data.user_email) {
+                    const email = data.user_email;
+                    const name  = data.user_name || email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+
+                    document.getElementById("userName").innerText  = name;
+                    document.getElementById("userEmail").innerText = email;
+
+                    const initial = name.trim() ? name.trim()[0].toUpperCase() : email[0].toUpperCase();
+                    document.getElementById("userAvatar").innerText = initial;
+                } else {
+                    window.location.href = "/login";
+                }
+            } catch (e) {
+                console.error("Failed to load user info:", e);
+                document.getElementById("userName").innerText  = "Gmail Account";
+                document.getElementById("userEmail").innerText = "Connected via OAuth";
+            }
+        }
+
+        async function scanEmails() {
+            const status = document.getElementById("status");
+            const spamList = document.getElementById("spamEmailsList");
+            const hamList = document.getElementById("hamEmailsList");
+            const countSelect = document.getElementById("emailCountSelect");
+            const selectedCount = countSelect ? parseInt(countSelect.value) : 10;
+
+            status.innerText = `Initiating email scan for up to ${selectedCount} messages...`;
+
+            const loaderHtml = `<div class="panel-placeholder">⏳ Scanning...</div>`;
+            spamList.innerHTML = loaderHtml;
+            hamList.innerHTML = loaderHtml;
+
+            document.getElementById("total").innerText = "0";
+            document.getElementById("spam").innerText = "0";
+            document.getElementById("ham").innerText = "0";
+            document.getElementById("spamCountBadge").innerText = "0";
+            document.getElementById("hamCountBadge").innerText = "0";
+
+            try {
+                const initResponse = await fetch(`/gmail/initiate?max_results=${selectedCount}`);
+                const initData = await initResponse.json();
+
+                if (!initResponse.ok || !initData.success) {
+                    throw new Error(initData.error || "Could not initiate scanning session.");
+                }
+
+                const totalToScan = initData.total;
+                if (totalToScan === 0) {
+                    status.innerText = "No recent emails found in inbox.";
+                    const emptyInboxHtml = `<div class="panel-placeholder">Inbox is empty.</div>`;
+                    spamList.innerHTML = emptyInboxHtml;
+                    hamList.innerHTML = emptyInboxHtml;
+                    return;
+                }
+
+                status.innerText = `Scanning 0 of ${totalToScan} emails...`;
+                spamList.innerHTML = "";
+                hamList.innerHTML = "";
+
+                let totalSpam = 0;
+                let totalHam = 0;
+                let totalScanned = 0;
+                const batchSize = 10;
+                const totalBatches = Math.ceil(totalToScan / batchSize);
+
+                for (let batchIndex = 0; batchIndex < totalBatches; batchIndex++) {
+                    const batchResponse = await fetch(`/gmail/scan_batch?batch_index=${batchIndex}`);
+                    const batchData = await batchResponse.json();
+
+                    if (!batchResponse.ok || !batchData.success) {
+                        throw new Error(batchData.error || `Could not fetch batch ${batchIndex + 1}.`);
+                    }
+
+                    totalSpam += batchData.spam_count;
+                    totalHam += batchData.ham_count;
+                    totalScanned += batchData.batch_total;
+
+                    document.getElementById("total").innerText = totalScanned;
+                    document.getElementById("spam").innerText = totalSpam;
+                    document.getElementById("ham").innerText = totalHam;
+                    document.getElementById("spamCountBadge").innerText = totalSpam;
+                    document.getElementById("hamCountBadge").innerText = totalHam;
+
+                    batchData.emails.forEach(function(email) {
+                        const div = document.createElement("div");
+                        div.className = "email-item-row";
+
+                        const isSpam = email.prediction === "spam";
+                        const sender = email.sender ? escapeHtml(email.sender) : "Gmail User";
+
+                        div.innerHTML = `
+                            <div style="width: 100%; overflow: hidden;">
+                                <div class="email-sender-name" style="color: ${isSpam ? '#f87171' : '#4ade80'};">
+                                    ${sender}
+                                </div>
+                                <div class="email-subject-text">
+                                    ${escapeHtml(email.subject || '(No Subject)')}
+                                </div>
+                            </div>
+                        `;
+
+                        if (isSpam) {
+                            spamList.appendChild(div);
+                        } else {
+                            hamList.appendChild(div);
+                        }
+                    });
+
+                    status.innerText = `Scanning ${totalScanned} of ${totalToScan} emails...`;
+                }
+
+                if (spamList.children.length === 0) {
+                    spamList.innerHTML = `<div class="panel-placeholder" style="color: #4ade80; font-weight: 500;">🎉 No spam emails detected!</div>`;
+                }
+                if (hamList.children.length === 0) {
+                    hamList.innerHTML = `<div class="panel-placeholder">No legitimate emails found.</div>`;
+                }
+
+                status.innerText = `Scan completed successfully. Total scanned: ${totalScanned} emails.`;
+            } catch (error) {
+                console.error(error);
+                status.innerText = "Error: " + error.message;
+                const errorHtml = `<div class="panel-placeholder" style="color: #f87171;">⚠️ Scan failed: ${escapeHtml(error.message)}</div>`;
+                spamList.innerHTML = errorHtml;
+                hamList.innerHTML = errorHtml;
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement("div");
+            div.textContent = text || "";
+            return div.innerHTML;
+        }
+    </script>
+
+</body>
+
+</html>
