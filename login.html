@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign in with Google – Spam Email Classifier</title>
+    <meta name="description" content="Sign in with your real Google account to scan your Gmail inbox for spam using our Naive Bayes classifier.">
+    <link rel="stylesheet" href="/static/style.css">
+
+    <style>
+        .auth-wrapper {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 16px;
+        }
+
+        .google-card {
+            width: 460px;
+            max-width: 100%;
+            background: rgba(17, 24, 39, 0.85);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-xl);
+            padding: 38px 36px 28px;
+            box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            text-align: left;
+            position: relative;
+            overflow: hidden;
+            animation: fadeUp 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+        }
+
+        .google-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #4285F4, #34A853, #FBBC05, #EA4335);
+        }
+
+        .google-logo {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: #ffffff;
+            padding: 8px 14px;
+            border-radius: 10px;
+            margin-bottom: 24px;
+        }
+
+        .google-logo svg {
+            height: 20px;
+            width: auto;
+            display: block;
+        }
+
+        .card-heading {
+            font-size: 26px;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 6px;
+            letter-spacing: -0.02em;
+        }
+
+        .card-subheading {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-bottom: 26px;
+            line-height: 1.5;
+        }
+
+        .card-subheading strong {
+            color: #93c5fd;
+        }
+
+        .google-signin-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            width: 100%;
+            padding: 13px 20px;
+            background: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            border-radius: var(--radius-md);
+            color: #1f2937;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            margin-bottom: 18px;
+        }
+
+        .google-signin-btn:hover {
+            background: #f8fafc;
+            border-color: #60a5fa;
+            box-shadow: 0 8px 22px rgba(66, 133, 244, 0.28);
+            transform: translateY(-1px);
+        }
+
+        .google-signin-btn:active {
+            transform: scale(0.985);
+        }
+
+        .google-signin-btn .g-icon {
+            flex-shrink: 0;
+            width: 21px;
+            height: 21px;
+        }
+
+        .signin-hint {
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-subtle);
+            margin-bottom: 22px;
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: var(--border-color);
+        }
+
+        .divider span {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 600;
+        }
+
+        .scope-box {
+            background: rgba(59, 130, 246, 0.08);
+            border: 1px solid rgba(59, 130, 246, 0.24);
+            border-radius: var(--radius-md);
+            padding: 14px 16px;
+            margin-bottom: 22px;
+        }
+
+        .scope-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #93c5fd;
+            margin-bottom: 8px;
+        }
+
+        .scope-title svg {
+            width: 14px;
+            height: 14px;
+            fill: #60a5fa;
+            flex-shrink: 0;
+        }
+
+        .scope-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            font-size: 12.5px;
+            color: var(--text-muted);
+            line-height: 1.5;
+            margin-top: 6px;
+        }
+
+        .scope-item strong {
+            color: var(--text-primary);
+        }
+
+        .scope-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #10b981;
+            flex-shrink: 0;
+            margin-top: 6px;
+        }
+
+        .error-banner {
+            display: none;
+            align-items: flex-start;
+            gap: 10px;
+            background: var(--spam-bg);
+            border: 1px solid var(--spam-border);
+            border-radius: var(--radius-md);
+            padding: 12px 14px;
+            margin-bottom: 18px;
+            font-size: 13px;
+            color: #fecaca;
+            animation: fadeUp 0.2s ease;
+        }
+
+        .error-banner.show {
+            display: flex;
+        }
+
+        .loading-overlay {
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(9, 13, 22, 0.92);
+            border-radius: var(--radius-xl);
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            backdrop-filter: blur(4px);
+        }
+
+        .loading-overlay.show {
+            display: flex;
+        }
+
+        .spinner-ring {
+            width: 42px;
+            height: 42px;
+            border: 3.5px solid rgba(255, 255, 255, 0.14);
+            border-top-color: #4285F4;
+            border-right-color: #34A853;
+            border-radius: 50%;
+            animation: spin 0.75s linear infinite;
+            margin-bottom: 14px;
+        }
+
+        .loading-text { font-size: 15px; font-weight: 600; color: #ffffff; }
+        .loading-sub  { font-size: 12.5px; color: var(--text-muted); margin-top: 4px; }
+
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            font-size: 12.5px;
+            color: var(--text-subtle);
+            padding-top: 16px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .card-footer a {
+            color: #60a5fa;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .card-footer a:hover {
+            text-decoration: underline;
+            color: #93c5fd;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <a href="/" class="nav-brand">
+            <span class="nav-brand-icon">📧</span>
+            <span>Spam Email Classifier</span>
+        </a>
+
+        <button class="nav-toggle" type="button" aria-label="Toggle navigation" onclick="toggleNav()">
+            ☰
+        </button>
+
+        <ul class="nav-links" id="navLinks">
+            <li><a href="/">Home</a></li>
+            <li><a href="/gmail-dashboard">Dashboard</a></li>
+            <li><a href="/login" class="active">Google Login</a></li>
+        </ul>
+    </nav>
+
+    <main class="auth-wrapper">
+        <div class="google-card">
+
+            <div id="loadingOverlay" class="loading-overlay">
+                <div class="spinner-ring"></div>
+                <div class="loading-text">Redirecting to Google…</div>
+                <div class="loading-sub">Choose your Gmail account to continue</div>
+            </div>
+
+            <div class="google-logo">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 272 92" height="20">
+                    <path fill="#EA4335" d="M115.75 47.18c0 12.77-9.99 22.18-22.25 22.18s-22.25-9.41-22.25-22.18C71.25 34.32 81.24 25 93.5 25s22.25 9.32 22.25 22.18zm-9.74 0c0-7.98-5.79-13.44-12.51-13.44S80.99 39.2 80.99 47.18c0 7.9 5.79 13.44 12.51 13.44s12.51-5.55 12.51-13.44z"/>
+                    <path fill="#FBBC05" d="M163.75 47.18c0 12.77-9.99 22.18-22.25 22.18s-22.25-9.41-22.25-22.18c0-12.85 9.99-22.18 22.25-22.18s22.25 9.32 22.25 22.18zm-9.74 0c0-7.98-5.79-13.44-12.51-13.44s-12.51 5.46-12.51 13.44c0 7.9 5.79 13.44 12.51 13.44s12.51-5.55 12.51-13.44z"/>
+                    <path fill="#4285F4" d="M209.75 26.34v39.82c0 16.38-9.66 23.07-21.08 23.07-10.75 0-17.22-7.19-19.66-13.07l8.48-3.53c1.51 3.61 5.21 7.87 11.17 7.87 7.31 0 11.84-4.51 11.84-13v-3.19h-.34c-2.18 2.69-6.38 5.04-11.68 5.04-11.09 0-21.25-9.66-21.25-22.09 0-12.52 10.16-22.26 21.25-22.26 5.29 0 9.49 2.35 11.68 4.96h.34v-3.61h9.25zm-8.56 20.92c0-7.81-5.21-13.52-11.84-13.52-6.72 0-12.35 5.71-12.35 13.52 0 7.73 5.63 13.36 12.35 13.36 6.63 0 11.84-5.63 11.84-13.36z"/>
+                    <path fill="#34A853" d="M225 3v65h-9.5V3h9.5z"/>
+                    <path fill="#EA4335" d="M262.02 54.48l7.56 5.04c-2.44 3.61-8.32 9.83-18.48 9.83-12.6 0-22.01-9.74-22.01-22.18 0-13.19 9.49-22.18 20.92-22.18 11.51 0 17.14 9.16 18.98 14.11l1.01 2.52-29.65 12.28c2.27 4.45 5.8 6.72 10.75 6.72 4.96 0 8.4-2.44 10.92-6.14zm-23.27-7.98l19.82-8.23c-1.09-2.77-4.37-4.7-8.23-4.7-4.95 0-11.84 4.37-11.59 12.93z"/>
+                    <path fill="#4285F4" d="M35.29 41.41V32h31.91c.31 1.64.47 3.58.47 5.68 0 7.06-1.93 15.79-8.15 22.01-6.05 6.3-13.78 9.66-24.02 9.66C16.32 69.35.36 53.89.36 34.91.36 15.93 16.32.47 35.3.47c10.5 0 17.98 4.12 23.6 9.49l-6.64 6.64c-4.03-3.78-9.49-6.72-16.97-6.72-13.86 0-24.7 11.17-24.7 25.03 0 13.86 10.84 25.03 24.7 25.03 8.99 0 14.11-3.61 17.39-6.89 2.66-2.66 4.41-6.46 5.1-11.65l-22.49.01z"/>
+                </svg>
+            </div>
+
+            <h1 class="card-heading">Sign in with Google</h1>
+            <p class="card-subheading">
+                to continue to <strong>Spam Email Classifier</strong>
+            </p>
+
+            <div id="errorBanner" class="error-banner">
+                <span>⚠️</span>
+                <span id="errorMessage">Authentication failed. Please try again.</span>
+            </div>
+
+            <a id="signInBtn" href="/gmail/oauth/start" class="google-signin-btn" onclick="showLoading()">
+                <svg class="g-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+                    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.31-8.16 2.31-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                    <path fill="none" d="M0 0h48v48H0z"/>
+                </svg>
+                <span>Sign in with Google</span>
+            </a>
+
+            <p class="signin-hint">
+                Google will ask you to choose your account and grant read-only access
+            </p>
+
+            <div class="divider">
+                <span>What access is requested?</span>
+            </div>
+
+            <div class="scope-box">
+                <div class="scope-title">
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM12 17c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
+                    </svg>
+                    OAuth 2.0 Scope: <code style="font-family: 'JetBrains Mono', monospace; font-size: 11px; background: rgba(59,130,246,0.18); padding: 1px 6px; border-radius: 4px;">gmail.readonly</code>
+                </div>
+                <div class="scope-item">
+                    <span class="scope-dot"></span>
+                    <span><strong>Read-only access</strong> to your Gmail inbox — no emails are sent, deleted, or modified.</span>
+                </div>
+                <div class="scope-item">
+                    <span class="scope-dot"></span>
+                    <span>Email content is processed <strong>locally on this server</strong> — never sent to external services.</span>
+                </div>
+                <div class="scope-item">
+                    <span class="scope-dot"></span>
+                    <span>Your OAuth token is stored <strong>only in your browser session</strong> and cleared on logout.</span>
+                </div>
+            </div>
+
+            <div class="card-footer">
+                <a href="/">← Back to Home</a>
+                <span>Minor Project &copy; 2026</span>
+            </div>
+
+        </div>
+    </main>
+
+    <footer>
+        <div class="footer-inner">
+            <p>Minor College Project &copy; 2026 | Machine Learning Spam Email Classifier</p>
+            <div class="footer-links">
+                <a href="/">Home</a>
+                <a href="/gmail-dashboard">Dashboard</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        function toggleNav() {
+            document.getElementById('navLinks').classList.toggle('open');
+        }
+
+        function showLoading() {
+            document.getElementById("loadingOverlay").classList.add("show");
+        }
+
+        (function checkError() {
+            const params = new URLSearchParams(window.location.search);
+            const error  = params.get("error");
+            const detail = params.get("detail");
+            if (!error) return;
+
+            const messages = {
+                "access_denied":         "You cancelled the Google sign-in. Please try again.",
+                "state_mismatch":        "Security check failed. Please try signing in again.",
+                "no_credentials":        "Server configuration error: credentials.json is missing.",
+                "service_build_failed":  "Could not connect to Gmail after sign-in. Please retry.",
+                "profile_fetch_failed":  "Signed in but could not retrieve your Gmail address. Please retry.",
+                "oauth_failed":          "Google OAuth failed. See details below.",
+                "redirect_uri_mismatch": "Redirect URI mismatch — add http://localhost:5000/oauth2callback to your Google Cloud OAuth client."
+            };
+
+            const banner = document.getElementById("errorBanner");
+            const msgEl  = document.getElementById("errorMessage");
+
+            let msg = messages[error] || `Sign-in error: ${error}.`;
+            if (detail) {
+                msg += `\n\nDetails: ${decodeURIComponent(detail)}`;
+            }
+            msgEl.style.whiteSpace = "pre-wrap";
+            msgEl.textContent = msg;
+            banner.classList.add("show");
+
+            history.replaceState(null, "", "/login");
+        })();
+    </script>
+
+</body>
+
+</html>
